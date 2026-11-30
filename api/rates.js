@@ -1,5 +1,5 @@
 // Representative exchange rates from the Bank of Israel public API, normalised for the site.
-// Cached at the edge so the Bank of Israel is not called on every visit.
+// Cached at the edge for 5 minutes, so the Bank of Israel is called at most about every 5 minutes.
 const SOURCE = 'https://boi.org.il/PublicApi/GetExchangeRates';
 
 module.exports = async (req, res) => {
@@ -19,8 +19,8 @@ module.exports = async (req, res) => {
       .filter((x) => x.code && Number.isFinite(x.rate));
     if (!rates.length) throw new Error('No rates in the Bank of Israel response');
     const updated = rates.map((x) => x.updated).filter(Boolean).sort().pop() || null;
-    res.setHeader('Cache-Control', 'public, s-maxage=900, stale-while-revalidate=86400');
-    res.status(200).json({ source: 'Bank of Israel', updated, rates });
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=300');
+    res.status(200).json({ source: 'Bank of Israel', updated, fetchedAt: new Date().toISOString(), rates });
   } catch (err) {
     res.setHeader('Cache-Control', 'no-store');
     res.status(502).json({ error: 'rates_unavailable', message: String(err && err.message || err) });

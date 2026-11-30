@@ -232,13 +232,18 @@ if(failed){body.innerHTML='<p class="ge-dlg-msg">'+(en()?'We couldn’t load the
 if(!last){body.innerHTML='<p class="ge-dlg-msg">'+(en()?'Loading rates…':'טוען שערים…')+'</p>';return}
 var h='';last.rates.forEach(function(x){var c=Number(x.change)||0,u=Number(x.unit)||1;
 h+='<div class="ge-rate"><div class="ge-rate-name"><span class="ge-rate-code">'+esc(x.code)+'</span><span>'+esc((en()?E:N)[x.code]||'')+'</span>'+(u!==1?'<small>'+(en()?'per '+u+' units':'ל־'+u+' יחידות')+'</small>':'')+'</div><div class="ge-rate-val"><span data-v="'+Number(x.rate)+'">'+Number(x.rate).toFixed(4)+'</span> ₪</div><div class="ge-rate-chg">'+(c>0?'+':c<0?'−':'')+Math.abs(c).toFixed(2)+'%</div></div>'});
-body.innerHTML=h;if(!counted){counted=true;count()}var s=en()?'Bank of Israel':'בנק ישראל';if(last.updated){var t=new Date(last.updated);if(!isNaN(t))s+=(en()?' · updated ':' · עודכן ')+t.toLocaleDateString(en()?'en-GB':'he-IL',{day:'2-digit',month:'2-digit',year:'numeric'})}sub.textContent=s}
+body.innerHTML=h;if(!counted){counted=true;count()}var s=en()?'Bank of Israel':'בנק ישראל',L=en()?'en-GB':'he-IL';if(last.updated){var t=new Date(last.updated);if(!isNaN(t))s+=(en()?' · rate of ':' · שער מ־')+t.toLocaleDateString(L,{day:'2-digit',month:'2-digit',year:'numeric'})}
+var f=new Date(last.fetchedAt||got);if(!isNaN(f))s+=(en()?' · fetched ':' · נשלף ')+f.toLocaleTimeString(L,{hour:'2-digit',minute:'2-digit',hour12:false});sub.textContent=s}
 var counted=false;function count(){if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;var els=[].slice.call(body.querySelectorAll('[data-v]'));if(!els.length)return;var t0=performance.now(),D=1100;
 els.forEach(function(e){e.style.fontVariantNumeric='tabular-nums'});
 (function step(t){var k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);els.forEach(function(el,i){var v=+el.dataset.v,j=Math.max(0,Math.min(1,e*1.15-i*0.012));el.textContent=(k<1?v*j:v).toFixed(4)});if(k<1)requestAnimationFrame(step)})(t0)}
-function load(){if(last||busy)return;busy=true;failed=false;render();fetch('/api/rates').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){if(!j.rates||!j.rates.length)throw 0;last=j}).catch(function(){failed=true}).then(function(){busy=false;render()})}
+var got=0,timer=null,FIVE=5*60*1000;
+function load(force){if(busy)return;if(last&&!force&&Date.now()-got<FIVE)return;busy=true;if(!last){failed=false;render()}
+fetch('/api/rates',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){if(!j.rates||!j.rates.length)throw 0;last=j;got=Date.now();failed=false}).catch(function(){if(!last)failed=true}).then(function(){busy=false;render()})}
+function tick(){if(d.open)load(true)}
 window.addEventListener('ge-lang',function(){if(last||failed)render()});
-document.querySelectorAll('.ge-rates-open').forEach(function(b){b.addEventListener('click',function(){d.showModal();load()})});
+document.querySelectorAll('.ge-rates-open').forEach(function(b){b.addEventListener('click',function(){d.showModal();load();clearInterval(timer);timer=setInterval(tick,FIVE)})});
+d.addEventListener('close',function(){clearInterval(timer)});
 d.querySelector('.ge-dlg-x').addEventListener('click',function(){d.close()});d.querySelector('.ge-dlg-cta').addEventListener('click',function(){d.close()});
 d.addEventListener('click',function(e){if(e.target===d)d.close()})})();
 (function(){
